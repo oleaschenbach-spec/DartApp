@@ -138,6 +138,7 @@ tr+tr td{border-top:1px solid var(--line)}tr.q td:first-child{color:var(--grn);f
 .slots div{flex:1;height:54px;display:grid;place-items:center;background:var(--card);border:1px dashed var(--line);border-radius:12px;font-size:22px;font-weight:800;color:var(--mut)}
 .slots div.f{border-style:solid;color:var(--tx);background:var(--card2)}
 .slots.ok div.f{border-color:var(--grn);color:var(--grn)}.slots.alt div.f{border-color:var(--gold);color:var(--gold)}.slots.no div.f{border-color:var(--red);color:#ff8080}
+.slots div.miss{border:1px solid var(--red)!important;color:#ff8080!important}.slots div.hit{border:1px solid var(--grn)!important;color:var(--grn)!important}
 .fb{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;text-align:center}
 .fb h3{margin:0 0 4px;font-size:20px}.fb p{margin:4px 0;color:var(--mut);font-size:15px}
 .fb.ok{border-color:var(--grn)}.fb.alt{border-color:var(--gold)}.fb.no{border-color:var(--red)}
@@ -224,10 +225,12 @@ tr+tr td{border-top:1px solid var(--line)}tr.q td:first-child{color:var(--grn);f
 
 <section id="cosetup" class="view hide">
   <div class="top"><button onclick="show('home')">‹</button><div class="t">Checkout Trainer</div><span style="width:46px"></span></div>
+  <div class="lbl">Modus</div>
+  <div class="seg" id="coModeSeg"></div>
   <div class="lbl">Bereich</div>
   <div class="chips" id="coRange"></div>
   <div class="sgrid" id="coStat" style="margin-top:18px"></div>
-  <p class="hint" style="text-align:left;margin-top:16px">Du bekommst einen Rest und tippst den Weg ein. 10 Zahlen pro Runde. Was du nicht kannst, kommt öfter dran. Wer eine Zahl 3 Mal in Folge weiß, hat sie gelernt.</p>
+  <p class="hint" id="coHint" style="text-align:left;margin-top:16px"></p>
   <button class="big pri" style="margin-top:14px" onclick="coStart()">Runde starten</button>
   <button class="big" onclick="show('cotable');renderCoTable()">Alle Wege anschauen</button>
 </section>
@@ -239,7 +242,7 @@ tr+tr td{border-top:1px solid var(--line)}tr.q td:first-child{color:var(--grn);f
 
 <section id="cotrain" class="view hide">
   <div class="top"><button onclick="show('cosetup');renderCoSetup()">‹</button><div class="t" id="coInfo"></div><span style="width:46px"></span></div>
-  <div class="tgt"><span>Rest</span><b id="coRest"></b><small>Double Out · 3 Darts</small></div>
+  <div class="tgt"><span id="coRestL">Rest</span><b id="coRest"></b><small>Double Out · 3 Darts</small></div>
   <div class="slots" id="coSlots"></div>
   <div id="coFb"></div>
   <div class="pad">
@@ -418,7 +421,7 @@ function commitStats(){if(!G||!G.done||G.committed)return;S.stats=S.stats||{};
     pushH('g',p.n,{t:Date.now(),avg:p.darts?+(p.sum/p.darts*3).toFixed(1):0,co:p.dt?Math.round((p.dh||0)/p.dt*100):null,w:i==G.winner?1:0})});
   G.committed=true;save();sync()}
 /* ---------- Sicherung (nur in der installierten App, im Claude-Artifact sind Downloads gesperrt) ---------- */
-const BK=['stats','train','t20','hist','profiles','gp','tp','co'];
+const BK=['stats','train','t20','hist','profiles','gp','tp','co','coH'];
 function exportData(){const d={v:1,date:new Date().toISOString()};BK.forEach(k=>d[k]=S[k]);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));
   a.download='dartzaehler-sicherung-'+d.date.slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();
@@ -610,63 +613,96 @@ $('#trHits').addEventListener('click',e=>{const b=e.target.closest('button');if(
 
 /* ---------- Checkout-Trainer ---------- */
 /* S.co[rest] = Stufe: 0 zuletzt falsch, 1 bis 5 richtige Antworten in Folge, fehlt = noch nie gefragt */
-S.co=S.co||{};
+S.co=S.co||{};S.coH=S.coH||{}; // coH = eigener Lernstand für den schweren Modus
+const coHard=()=>S.coMode=='hard',coLv=()=>coHard()?S.coH:S.co;
+const COHINT={easy:'Du bekommst einen Rest und tippst den Weg ein. 10 Zahlen pro Runde. Was du nicht kannst, kommt öfter dran. Wer eine Zahl 3 Mal in Folge weiß, hat sie gelernt.',
+  hard:'Erst tippst du den Weg ein. Dann geht ein Dart daneben, z. B. nur Single 20 statt T20, und du musst mit den restlichen Darts weiterspielen. Geht kein Finish mehr, stell dir ein gutes Doppel für die nächste Aufnahme.'};
 const COR=[['2-40','2 bis 40'],['41-60','41 bis 60'],['61-100','61 bis 100'],['101-130','101 bis 130'],['131-170','131 bis 170'],['2-170','Alle'],['err','Meine Fehler']];
 const COL=3,CON=10,dval=n=>ALL.find(d=>d.n==n).v;
 function coPool(k){const all=[];for(let i=2;i<=170;i++)if(checkout(i))all.push(i);
-  if(k=='err')return all.filter(i=>S.co[i]===0);const[a,b]=k.split('-').map(Number);return all.filter(i=>i>=a&&i<=b)}
-function renderCoSetup(){S.coRange=S.coRange||'61-100';
+  if(k=='err')return all.filter(i=>coLv()[i]===0);const[a,b]=k.split('-').map(Number);return all.filter(i=>i>=a&&i<=b)}
+function renderCoSetup(){S.coRange=S.coRange||'61-100';S.coMode=S.coMode||'easy';
+  seg($('#coModeSeg'),[['easy','Normal'],['hard','Schwer 🔥']],S.coMode,v=>{S.coMode=v;save();renderCoSetup()});$('#coHint').textContent=COHINT[S.coMode];
   $('#coRange').innerHTML=COR.map(([k,l])=>`<button class="pchip ${k==S.coRange?'on':''}" data-r="${k}">${l}</button>`).join('');
   $('#coRange').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.coRange=b.dataset.r;save();renderCoSetup()});
-  const p=coPool(S.coRange);
-  $('#coStat').innerHTML=`<div><b>${p.length}</b><span>Zahlen</span></div><div><b>${p.filter(i=>S.co[i]>=COL).length}</b><span>Gelernt</span></div><div><b>${p.filter(i=>S.co[i]===0).length}</b><span>Zuletzt falsch</span></div>`}
+  const p=coPool(S.coRange),L=coLv();
+  $('#coStat').innerHTML=`<div><b>${p.length}</b><span>Zahlen</span></div><div><b>${p.filter(i=>L[i]>=COL).length}</b><span>Gelernt</span></div><div><b>${p.filter(i=>L[i]===0).length}</b><span>Zuletzt falsch</span></div>`}
 /* Zufällig ziehen, unsichere Zahlen mit mehr Gewicht */
-function coDraw(pool,n){const a=[...pool],out=[],w=i=>i in S.co?2**(4-Math.min(S.co[i],4)):8;
+function coDraw(pool,n){const L=coLv(),a=[...pool],out=[],w=i=>i in L?2**(4-Math.min(L[i],4)):8;
   while(a.length&&out.length<n){let x=Math.random()*a.reduce((s,i)=>s+w(i),0),k=0;while(k<a.length-1&&(x-=w(a[k]))>0)k++;out.push(...a.splice(k,1))}
   return out}
 let C=null;
 function coStart(only){const q=only?shuffle(only):coDraw(coPool(S.coRange),CON);
   if(!q.length)return toast('Keine Fehler offen, stark!');
-  C={q,total:q.length,seen:{},ok:0,alt:0,miss:[]};show('cotrain');coAsk()}
-function coAsk(){C.r=C.q.shift();C.in=[];C.mult='';C.res=null;renderCo();say(String(C.r))}
-/* ok = Tabellenweg (Reihenfolge der Vorbereitung egal), alt = geht auch auf, no = falsch */
-function coCheck(r,inp){const c=checkout(r),key=a=>[...a.slice(0,-1)].sort().join()+'|'+a[a.length-1];
-  if(!inp.length)return 'no';if(key(inp)==key(c))return 'ok';
-  const last=ALL.find(d=>d.n==inp[inp.length-1]);
-  return last.dbl&&inp.reduce((s,n)=>s+dval(n),0)==r?'alt':'no'}
+  C={q,total:q.length,seen:{},pos:{},hard:coHard(),ok:0,alt:0,miss:[]};show('cotrain');coAsk()}
+/* C.fix = schon geworfene Darts (nur im schweren Modus nach dem Fehlwurf), C.rest = was danach übrig ist */
+const coSum=a=>a.reduce((s,n)=>s+dval(n),0),coLeft=()=>3-C.fix.length;
+function coAsk(){C.r=C.rest=C.q.shift();C.in=[];C.fix=[];C.miss1=null;C.first=null;C.mult='';C.res=null;renderCo();say(String(C.r))}
+/* Bester Weg mit n Darts: Finish, sonst ein gutes Doppel stellen */
+function coPlan(r,n){const c=checkout(r);if(c&&c.length<=n)return{fin:true,way:c};
+  let best=null,bc=1e9;const rec=(left,way,cost)=>{
+    if(way.length==n){const k=left<=40&&left%2==0?DPREF.indexOf('D'+left/2):-1;
+      if(k>=0&&cost+k*1.5<bc){bc=cost+k*1.5;best=way}return}
+    for(const d of ALL)if(!d.dbl&&d.v<=left-2)rec(left-d.v,[...way,d.n],cost+setupCost(d))};
+  rec(r,[],0);return{fin:false,way:best}}
+/* ok = Tabellenweg (Reihenfolge der Vorbereitung egal) oder Doppel gestellt, alt = geht auch, no = falsch */
+function coCheck(r,inp,n=3){const p=coPlan(r,n),key=a=>[...a.slice(0,-1)].sort().join()+'|'+a[a.length-1];
+  if(!inp.length)return 'no';
+  const left=r-coSum(inp),stell=inp.length==n&&left>=2&&left<=40&&left%2==0;
+  if(!p.fin)return stell?'ok':left>=2&&left<=60?'alt':'no';
+  if(key(inp)==key(p.way))return 'ok';
+  return left==0&&ALL.find(d=>d.n==inp[inp.length-1]).dbl||n<3&&stell?'alt':'no'}
+/* Fehlwurf: ein Triple aus dem eigenen Weg wird zum Single, bei Wegen ohne Triple das Doppel */
+function coMiss(){const way=C.in,single=n=>n=='Bull'?'25':n.slice(1),ok=i=>i<2&&C.r-coSum(way.slice(0,i))-dval(single(way[i]))>=2;
+  let c=way.map((_,i)=>i).filter(i=>way[i][0]=='T'&&ok(i));
+  if(!c.length)c=way.map((_,i)=>i).filter(i=>/^(D|B)/.test(way[i])&&ok(i));
+  if(!c.length)return false;
+  const i=c.includes(C.pos[C.r])?C.pos[C.r]:c[Math.random()*c.length|0];C.pos[C.r]=i;
+  C.miss1=way[i];C.fix=[...way.slice(0,i),single(way[i])];C.rest=C.r-coSum(C.fix);C.in=[];C.mult='';return true}
 function coNext(){if(C.res)return C.q.length?coAsk():coDone();
-  const r=C.r,res=C.res=coCheck(r,C.in);
-  if(!(r in C.seen)){C.seen[r]=1;
-    if(res=='ok'){C.ok++;S.co[r]=Math.min((S.co[r]||0)+1,5)}else if(res=='alt')C.alt++;else{S.co[r]=0;C.miss.push(r)}
+  const r=C.r,n=coLeft();
+  if(C.miss1&&C.in.length&&C.in.length<n&&!coPlan(C.rest,n).fin)return toast('Du hast noch '+n+' Darts');
+  let res=coCheck(C.rest,C.in,n);
+  if(C.hard&&!C.miss1&&res!='no'){C.first=res;if(coMiss()){renderCo();return say(spk(C.miss1)+' nicht getroffen. Rest '+C.rest)}}
+  C.res=res;const all=res=='ok'&&C.first=='alt'?'alt':res;
+  if(!(r in C.seen)){const L=coLv();C.seen[r]=1;
+    if(all=='ok'){C.ok++;L[r]=Math.min((L[r]||0)+1,5)}else if(all=='alt')C.alt++;else{L[r]=0;C.miss.push(r)}
     save()}
   if(res=='no')C.q.splice(3,0,r);
-  renderCo();say((res=='ok'?'Richtig. ':res=='alt'?'Geht auch. ':'')+(res=='ok'?'':checkout(r).map(spk).join(', ')))}
-function coSteps(r){let x=r;return `<div class="steps">${checkout(r).map(n=>{x-=dval(n);return `<div><b>${n}</b><span>${x?'Rest '+x:'Aus!'}</span></div>`}).join('')}</div>`}
-function renderCo(){const res=C.res,sum=C.in.reduce((s,n)=>s+dval(n),0),again=!res&&C.r in C.seen;
+  renderCo();say((res=='ok'?'Richtig. ':res=='alt'?'Geht auch. ':'')+(res=='ok'?'':coPlan(C.rest,n).way.map(spk).join(', ')))}
+function coSteps(way,x){return `<div class="steps">${way.map(n=>{x-=dval(n);return `<div><b>${n}</b><span>${x?'Rest '+x:'Aus!'}</span></div>`}).join('')}</div>`}
+function coFeedback(){const res=C.res,sum=coSum(C.in),left=C.rest-sum,p=coPlan(C.rest,coLeft());
+  const bust=left<0||left==1||left==0&&!ALL.find(d=>d.n==C.in[C.in.length-1]).dbl;
+  let t='',way=p.way;
+  if(res=='ok'){if(!p.fin){way=C.in;t=`Kein Finish mehr drin, aber D${left/2} gestellt.`}}
+  else if(res=='alt')t=!p.fin?`Du lässt ${left} stehen. Besser direkt ein Doppel stellen:`:left?'Gut gestellt, aber hier war noch ein Finish drin:':'Üblich ist aber dieser Weg:';
+  else t=!C.in.length?(p.fin?'Kein Problem, so geht der Weg:':'Hier geht kein Finish mehr, also Doppel stellen:'):
+    left==0&&bust?'Der letzte Dart muss ein Doppel oder Bull sein. Richtig:':bust?`Mit ${sum} Punkten hast du überworfen. Richtig:`:
+    p.fin?`Das sind nur ${sum}, es bleiben ${left}. Richtig:`:`Es bleiben ${left}, das ist zu viel. Stell dir lieber ein Doppel:`;
+  return `<div class="fb ${res}"><h3>${{ok:'Richtig! 🎯',alt:p.fin&&!left?'Geht auch auf 👍':'Geht auch 👍',no:C.in.length?'Leider falsch':'Merk dir den'}[res]}</h3>${t?`<p>${t}</p>`:''}${coSteps(way,C.rest)}</div>`}
+function renderCo(){const res=C.res,again=!res&&C.r in C.seen,f=C.fix.length;
   $('#coInfo').innerHTML=`Zahl ${Math.min(Object.keys(C.seen).length+(res||again?0:1),C.total)} von ${C.total}<span class="sub">${again?'Wiederholung':C.ok+' richtig'}</span>`;
-  $('#coRest').textContent=C.r;
+  $('#coRest').textContent=C.rest;$('#coRestL').textContent=C.miss1?`${C.miss1} nicht getroffen, nur ${C.fix[f-1]} · Rest`:'Rest';
   $('#coSlots').className='slots '+(res||'');
-  $('#coSlots').innerHTML=[0,1,2].map(i=>`<div class="${C.in[i]?'f':''}">${C.in[i]||i+1}</div>`).join('');
-  const why=!C.in.length?'Kein Problem, so geht der Weg:':sum>C.r?`Das wären ${sum}, also überworfen. Richtig:`:sum<C.r?`Das sind nur ${sum}, es bleiben ${C.r-sum}. Richtig:`:'Der letzte Dart muss ein Doppel oder Bull sein. Richtig:';
-  $('#coFb').innerHTML=res?`<div class="fb ${res}"><h3>${{ok:'Richtig! 🎯',alt:'Geht auch auf 👍',no:C.in.length?'Leider falsch':'Merk dir den'}[res]}</h3>
-    ${res=='ok'?'':`<p>${res=='alt'?'Üblich ist aber dieser Weg:':why}</p>`}${coSteps(C.r)}</div>`:'';
+  $('#coSlots').innerHTML=[0,1,2].map(i=>i<f?`<div class="f ${i==f-1?'miss':'hit'}">${C.fix[i]}</div>`:`<div class="${C.in[i-f]?'f':''}">${C.in[i-f]||i+1}</div>`).join('');
+  $('#coFb').innerHTML=res?coFeedback():C.miss1?`<p class="hint" style="margin:0">${C.first=='ok'?'Weg stimmt ✓':'Weg geht auf ✓'} Noch ${coLeft()==1?'1 Dart':coLeft()+' Darts'}, wie weiter?</p>`:'';
   $('#coPad').classList.toggle('hide',!!res);
   seg($('#coMult'),[['','Single'],['D','Double'],['T','Triple']],C.mult,v=>{C.mult=v;coPadKeys()});coPadKeys();
   $('#coGo').textContent=res?(C.q.length?'Weiter':'Ergebnis ansehen'):C.in.length?'Prüfen':'Weiß ich nicht'}
 function coPadKeys(){$('#coKeys').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${C.mult}${20-i}">${C.mult}${20-i}</button>`).join('')+
   '<button data-n="25">25</button><button class="w2" data-n="Bull">Bull (50)</button><button class="w2" data-del aria-label="Letzten Dart löschen">⌫</button>'}
 $('#coKeys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||C.res)return;
-  if(b.dataset.del!=null)C.in.pop();else if(C.in.length<3)C.in.push(b.dataset.n);else return toast('Nur 3 Darts');
+  if(b.dataset.del!=null)C.in.pop();else if(C.in.length<coLeft())C.in.push(b.dataset.n);else return toast('Mehr Darts hast du nicht');
   C.mult='';renderCo()});
 function coDone(){const m=C.miss;$('#ovT').textContent=`${C.ok} von ${C.total} richtig`;
   $('#ovP').innerHTML=(C.alt?`<div><b>Anderer Weg</b><span>${C.alt}</span></div>`:'')+(m.length?m.map(r=>`<div><b>${r}</b><span>${checkout(r).join(' · ')}</span></div>`).join(''):'<div><b>Keine Fehler 🎉</b><span></span></div>');
   $('#ovB').innerHTML=(m.length?'<button class="big pri" onclick="coStart(C.miss)">Fehler wiederholen</button>':'')+
     `<button class="big ${m.length?'':'pri'}" onclick="coStart()">Neue Runde</button><button class="big" onclick="show('cosetup');renderCoSetup()">Fertig</button>`;
   $('#over').classList.remove('hide')}
-function renderCoTable(){$('#coTab').innerHTML=COR.slice(0,5).reverse().map(([k,l])=>`<h2>${l}</h2><div class="card"><table>${coPool(k).reverse().map(r=>
-    `<tr><td><b>${r}</b></td><td>${checkout(r).join(' · ')}</td><td class="n"><span class="lv5 ${S.co[r]===0?'bad':''}">${[1,2,3].map(i=>`<i class="${S.co[r]>=i?'on':''}"></i>`).join('')}</span></td></tr>`).join('')}</table></div>`).join('')+
+function renderCoTable(){const L=coLv();$('#coTab').innerHTML=COR.slice(0,5).reverse().map(([k,l])=>`<h2>${l}</h2><div class="card"><table>${coPool(k).reverse().map(r=>
+    `<tr><td><b>${r}</b></td><td>${checkout(r).join(' · ')}</td><td class="n"><span class="lv5 ${L[r]===0?'bad':''}">${[1,2,3].map(i=>`<i class="${L[r]>=i?'on':''}"></i>`).join('')}</span></td></tr>`).join('')}</table></div>`).join('')+
   '<p class="hint">Kein Finish mit 3 Darts: 159, 162, 163, 165, 166, 168, 169</p><button class="big" style="margin-top:14px;color:var(--red)" id="coReset">Lernstand zurücksetzen</button>';
-  $('#coReset').onclick=()=>dlg('Lernstand löschen?','<p class="hint">Alle gelernten Zahlen werden zurückgesetzt.</p>','Ja, löschen',()=>{S.co={};save();renderCoTable()})}
+  $('#coReset').onclick=()=>dlg('Lernstand löschen?','<p class="hint">Alle gelernten Zahlen werden zurückgesetzt, normal und schwer.</p>','Ja, löschen',()=>{S.co={};S.coH={};save();renderCoTable()})}
 
 /* ---------- Turnier ---------- */
 function openTour(){if(S.tour){show('tour');renderTour()}else{show('tsetup');renderTSetup()}}

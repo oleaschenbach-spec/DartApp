@@ -1,6 +1,6 @@
 // Offline-Unterstützung: App-Dateien werden zwischengespeichert.
 // Bei einer neuen Version CACHE hochzählen, dann holen sich die Handys die neuen Dateien.
-const CACHE = 'dartz-v2';
+const CACHE = 'dartz-v3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
