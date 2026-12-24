@@ -132,6 +132,21 @@ tr+tr td{border-top:1px solid var(--line)}tr.q td:first-child{color:var(--grn);f
 .chw.hov .cx,.chw.hov .cd{opacity:1}.bar{fill:var(--c1)}
 .tip{position:absolute;top:0;transform:translateX(-50%);background:#000d;border:1px solid var(--line);padding:4px 9px;border-radius:8px;font-size:12px;white-space:nowrap;pointer-events:none}
 .hint{color:var(--mut);font-size:14px;text-align:center;margin:6px 0}
+/* Checkout-Trainer */
+#cotrain .tgt{padding:6px}#cotrain .tgt b{font-size:56px}#cotrain .tgt small{display:none}#cotrain .big{margin-bottom:0}#cotrain .pad{padding-top:4px}#cotrain .dkeys button{padding:11px 0}
+.slots{display:flex;gap:8px;margin:10px 0}
+.slots div{flex:1;height:54px;display:grid;place-items:center;background:var(--card);border:1px dashed var(--line);border-radius:12px;font-size:22px;font-weight:800;color:var(--mut)}
+.slots div.f{border-style:solid;color:var(--tx);background:var(--card2)}
+.slots.ok div.f{border-color:var(--grn);color:var(--grn)}.slots.alt div.f{border-color:var(--gold);color:var(--gold)}.slots.no div.f{border-color:var(--red);color:#ff8080}
+.fb{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;text-align:center}
+.fb h3{margin:0 0 4px;font-size:20px}.fb p{margin:4px 0;color:var(--mut);font-size:15px}
+.fb.ok{border-color:var(--grn)}.fb.alt{border-color:var(--gold)}.fb.no{border-color:var(--red)}
+.steps{display:flex;gap:8px;margin-top:10px}.steps div{flex:1;background:#ffffff08;border-radius:12px;padding:8px 4px}
+.steps b{display:block;font-size:22px;color:var(--gold)}.steps span{color:var(--mut);font-size:13px}
+.dkeys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
+.dkeys button{padding:12px 0;font-size:18px;font-weight:700;border-radius:12px;background:linear-gradient(180deg,#232a37,#1a1f2a)}
+.dkeys .w2{grid-column:span 2}
+.lv5{display:inline-flex;gap:3px}.lv5 i{width:8px;height:8px;border-radius:50%;background:#ffffff18}.lv5 i.on{background:var(--grn)}.lv5.bad i{background:#ef3b3b66}
 </style>
 </head>
 <body>
@@ -143,6 +158,7 @@ tr+tr td{border-top:1px solid var(--line)}tr.q td:first-child{color:var(--grn);f
   <button class="tile" onclick="show('setup')"><span class="ic">🎯</span><span><b>Schnelles Spiel</b><small>Für 1 oder mehr Spieler</small></span></button>
   <button class="tile" onclick="openTour()"><span class="ic">🏆</span><span><b id="tourBtn">Turnier</b><small>Gruppen, KO oder Liga</small></span></button>
   <button class="tile" onclick="openTrain()"><span class="ic">💪</span><span><b>Training</b><small>20 bis 15 · 100× T20</small></span></button>
+  <button class="tile" onclick="show('cosetup');renderCoSetup()"><span class="ic">🧠</span><span><b>Checkout Trainer</b><small>Wege lernen ohne zu werfen</small></span></button>
   <button class="tile" onclick="show('stats');renderStats()"><span class="ic">📊</span><span><b>Statistiken</b><small>Average, Checkout-Quote, 180er</small></span></button>
   <div class="lbl">Sprachansage</div>
   <div class="seg" id="soundSeg"></div>
@@ -204,6 +220,32 @@ tr+tr td{border-top:1px solid var(--line)}tr.q td:first-child{color:var(--grn);f
   <div class="trow" id="trRow"></div>
   <div class="hits" id="trHits"></div>
   <button class="big" style="margin-top:14px;color:var(--red)" onclick="trCancel()">Training abbrechen</button>
+</section>
+
+<section id="cosetup" class="view hide">
+  <div class="top"><button onclick="show('home')">‹</button><div class="t">Checkout Trainer</div><span style="width:46px"></span></div>
+  <div class="lbl">Bereich</div>
+  <div class="chips" id="coRange"></div>
+  <div class="sgrid" id="coStat" style="margin-top:18px"></div>
+  <p class="hint" style="text-align:left;margin-top:16px">Du bekommst einen Rest und tippst den Weg ein. 10 Zahlen pro Runde. Was du nicht kannst, kommt öfter dran. Wer eine Zahl 3 Mal in Folge weiß, hat sie gelernt.</p>
+  <button class="big pri" style="margin-top:14px" onclick="coStart()">Runde starten</button>
+  <button class="big" onclick="show('cotable');renderCoTable()">Alle Wege anschauen</button>
+</section>
+
+<section id="cotable" class="view hide">
+  <div class="top"><button onclick="show('cosetup');renderCoSetup()">‹</button><div class="t">Alle Wege</div><span style="width:46px"></span></div>
+  <div id="coTab"></div>
+</section>
+
+<section id="cotrain" class="view hide">
+  <div class="top"><button onclick="show('cosetup');renderCoSetup()">‹</button><div class="t" id="coInfo"></div><span style="width:46px"></span></div>
+  <div class="tgt"><span>Rest</span><b id="coRest"></b><small>Double Out · 3 Darts</small></div>
+  <div class="slots" id="coSlots"></div>
+  <div id="coFb"></div>
+  <div class="pad">
+    <div id="coPad"><div class="seg" id="coMult"></div><div class="dkeys" id="coKeys"></div></div>
+    <button class="big pri" id="coGo" onclick="coNext()"></button>
+  </div>
 </section>
 
 <section id="stats" class="view hide">
@@ -332,7 +374,12 @@ const FIN=ALL.filter(d=>d.dbl);
 const DPREF=['D20','D16','D8','D18','D12','D10','D4','D14','D6','D2','Bull','D19','D17','D15','D13','D11','D9','D7','D5','D3','D1'];
 function setupCost(d){if(d.n[0]=='T'){const i=+d.n.slice(1);return i==20?0:i==19?1:i==18?2:i==17?3:4+(20-i)*.5}
   if(d.n=='25')return 6;if(d.n=='Bull')return 7;if(d.dbl)return 8;return 3+(20-d.v)*.05}
+/* Gängige Wege aus Checkout-Tabellen, wo die Berechnung unten einen unüblichen Weg liefern würde */
 const CO={};
+Object.entries({62:'T10 D16',64:'T16 D8',66:'T10 D18',68:'T20 D4',69:'T19 D6',72:'T16 D12',74:'T14 D16',77:'T19 D10',78:'T18 D12',79:'T19 D11',
+  99:'T19 10 D16',102:'T20 10 D16',103:'T19 10 D18',121:'T20 T11 D14',122:'T18 T18 D7',123:'T19 T16 D9',124:'T20 T14 D11',126:'T19 T19 D6',
+  128:'T18 T14 D16',129:'T19 T16 D12',132:'T20 T16 D12',134:'T20 T14 D16',137:'T20 T19 D10',138:'T20 T18 D12',140:'T20 T20 D10',
+  142:'T20 T14 D20',145:'T20 T15 D20',148:'T20 T20 D14'}).forEach(([k,v])=>CO[k]=v.split(' '));
 function checkout(r){if(r in CO)return CO[r];let best=null,bc=1e9;
   if(r>=2&&r<=170)for(let k=1;k<=3&&!best;k++){
     const rec=(left,setup,cost)=>{
@@ -371,7 +418,7 @@ function commitStats(){if(!G||!G.done||G.committed)return;S.stats=S.stats||{};
     pushH('g',p.n,{t:Date.now(),avg:p.darts?+(p.sum/p.darts*3).toFixed(1):0,co:p.dt?Math.round((p.dh||0)/p.dt*100):null,w:i==G.winner?1:0})});
   G.committed=true;save();sync()}
 /* ---------- Sicherung (nur in der installierten App, im Claude-Artifact sind Downloads gesperrt) ---------- */
-const BK=['stats','train','t20','hist','profiles','gp','tp'];
+const BK=['stats','train','t20','hist','profiles','gp','tp','co'];
 function exportData(){const d={v:1,date:new Date().toISOString()};BK.forEach(k=>d[k]=S[k]);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));
   a.download='dartzaehler-sicherung-'+d.date.slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();
@@ -560,6 +607,66 @@ function trEnd(again){const{n,sc}=S.tr,d={runs:1,sum:trSum(sc),best:trSum(sc),pe
   S.tr=again?{n,sc:[]}:null;save();sync();if(again){renderTrain();say('Ziel 20')}else show('home')}
 $('#trHits').innerHTML=Array.from({length:TMAX+1},(_,v)=>`<button>${v}</button>`).join('');
 $('#trHits').addEventListener('click',e=>{const b=e.target.closest('button');if(b)trHit(+b.textContent)});
+
+/* ---------- Checkout-Trainer ---------- */
+/* S.co[rest] = Stufe: 0 zuletzt falsch, 1 bis 5 richtige Antworten in Folge, fehlt = noch nie gefragt */
+S.co=S.co||{};
+const COR=[['2-40','2 bis 40'],['41-60','41 bis 60'],['61-100','61 bis 100'],['101-130','101 bis 130'],['131-170','131 bis 170'],['2-170','Alle'],['err','Meine Fehler']];
+const COL=3,CON=10,dval=n=>ALL.find(d=>d.n==n).v;
+function coPool(k){const all=[];for(let i=2;i<=170;i++)if(checkout(i))all.push(i);
+  if(k=='err')return all.filter(i=>S.co[i]===0);const[a,b]=k.split('-').map(Number);return all.filter(i=>i>=a&&i<=b)}
+function renderCoSetup(){S.coRange=S.coRange||'61-100';
+  $('#coRange').innerHTML=COR.map(([k,l])=>`<button class="pchip ${k==S.coRange?'on':''}" data-r="${k}">${l}</button>`).join('');
+  $('#coRange').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.coRange=b.dataset.r;save();renderCoSetup()});
+  const p=coPool(S.coRange);
+  $('#coStat').innerHTML=`<div><b>${p.length}</b><span>Zahlen</span></div><div><b>${p.filter(i=>S.co[i]>=COL).length}</b><span>Gelernt</span></div><div><b>${p.filter(i=>S.co[i]===0).length}</b><span>Zuletzt falsch</span></div>`}
+/* Zufällig ziehen, unsichere Zahlen mit mehr Gewicht */
+function coDraw(pool,n){const a=[...pool],out=[],w=i=>i in S.co?2**(4-Math.min(S.co[i],4)):8;
+  while(a.length&&out.length<n){let x=Math.random()*a.reduce((s,i)=>s+w(i),0),k=0;while(k<a.length-1&&(x-=w(a[k]))>0)k++;out.push(...a.splice(k,1))}
+  return out}
+let C=null;
+function coStart(only){const q=only?shuffle(only):coDraw(coPool(S.coRange),CON);
+  if(!q.length)return toast('Keine Fehler offen, stark!');
+  C={q,total:q.length,seen:{},ok:0,alt:0,miss:[]};show('cotrain');coAsk()}
+function coAsk(){C.r=C.q.shift();C.in=[];C.mult='';C.res=null;renderCo();say(String(C.r))}
+/* ok = Tabellenweg (Reihenfolge der Vorbereitung egal), alt = geht auch auf, no = falsch */
+function coCheck(r,inp){const c=checkout(r),key=a=>[...a.slice(0,-1)].sort().join()+'|'+a[a.length-1];
+  if(!inp.length)return 'no';if(key(inp)==key(c))return 'ok';
+  const last=ALL.find(d=>d.n==inp[inp.length-1]);
+  return last.dbl&&inp.reduce((s,n)=>s+dval(n),0)==r?'alt':'no'}
+function coNext(){if(C.res)return C.q.length?coAsk():coDone();
+  const r=C.r,res=C.res=coCheck(r,C.in);
+  if(!(r in C.seen)){C.seen[r]=1;
+    if(res=='ok'){C.ok++;S.co[r]=Math.min((S.co[r]||0)+1,5)}else if(res=='alt')C.alt++;else{S.co[r]=0;C.miss.push(r)}
+    save()}
+  if(res=='no')C.q.splice(3,0,r);
+  renderCo();say((res=='ok'?'Richtig. ':res=='alt'?'Geht auch. ':'')+(res=='ok'?'':checkout(r).map(spk).join(', ')))}
+function coSteps(r){let x=r;return `<div class="steps">${checkout(r).map(n=>{x-=dval(n);return `<div><b>${n}</b><span>${x?'Rest '+x:'Aus!'}</span></div>`}).join('')}</div>`}
+function renderCo(){const res=C.res,sum=C.in.reduce((s,n)=>s+dval(n),0),again=!res&&C.r in C.seen;
+  $('#coInfo').innerHTML=`Zahl ${Math.min(Object.keys(C.seen).length+(res||again?0:1),C.total)} von ${C.total}<span class="sub">${again?'Wiederholung':C.ok+' richtig'}</span>`;
+  $('#coRest').textContent=C.r;
+  $('#coSlots').className='slots '+(res||'');
+  $('#coSlots').innerHTML=[0,1,2].map(i=>`<div class="${C.in[i]?'f':''}">${C.in[i]||i+1}</div>`).join('');
+  const why=!C.in.length?'Kein Problem, so geht der Weg:':sum>C.r?`Das wären ${sum}, also überworfen. Richtig:`:sum<C.r?`Das sind nur ${sum}, es bleiben ${C.r-sum}. Richtig:`:'Der letzte Dart muss ein Doppel oder Bull sein. Richtig:';
+  $('#coFb').innerHTML=res?`<div class="fb ${res}"><h3>${{ok:'Richtig! 🎯',alt:'Geht auch auf 👍',no:C.in.length?'Leider falsch':'Merk dir den'}[res]}</h3>
+    ${res=='ok'?'':`<p>${res=='alt'?'Üblich ist aber dieser Weg:':why}</p>`}${coSteps(C.r)}</div>`:'';
+  $('#coPad').classList.toggle('hide',!!res);
+  seg($('#coMult'),[['','Single'],['D','Double'],['T','Triple']],C.mult,v=>{C.mult=v;coPadKeys()});coPadKeys();
+  $('#coGo').textContent=res?(C.q.length?'Weiter':'Ergebnis ansehen'):C.in.length?'Prüfen':'Weiß ich nicht'}
+function coPadKeys(){$('#coKeys').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${C.mult}${20-i}">${C.mult}${20-i}</button>`).join('')+
+  '<button data-n="25">25</button><button class="w2" data-n="Bull">Bull (50)</button><button class="w2" data-del aria-label="Letzten Dart löschen">⌫</button>'}
+$('#coKeys').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||C.res)return;
+  if(b.dataset.del!=null)C.in.pop();else if(C.in.length<3)C.in.push(b.dataset.n);else return toast('Nur 3 Darts');
+  C.mult='';renderCo()});
+function coDone(){const m=C.miss;$('#ovT').textContent=`${C.ok} von ${C.total} richtig`;
+  $('#ovP').innerHTML=(C.alt?`<div><b>Anderer Weg</b><span>${C.alt}</span></div>`:'')+(m.length?m.map(r=>`<div><b>${r}</b><span>${checkout(r).join(' · ')}</span></div>`).join(''):'<div><b>Keine Fehler 🎉</b><span></span></div>');
+  $('#ovB').innerHTML=(m.length?'<button class="big pri" onclick="coStart(C.miss)">Fehler wiederholen</button>':'')+
+    `<button class="big ${m.length?'':'pri'}" onclick="coStart()">Neue Runde</button><button class="big" onclick="show('cosetup');renderCoSetup()">Fertig</button>`;
+  $('#over').classList.remove('hide')}
+function renderCoTable(){$('#coTab').innerHTML=COR.slice(0,5).reverse().map(([k,l])=>`<h2>${l}</h2><div class="card"><table>${coPool(k).reverse().map(r=>
+    `<tr><td><b>${r}</b></td><td>${checkout(r).join(' · ')}</td><td class="n"><span class="lv5 ${S.co[r]===0?'bad':''}">${[1,2,3].map(i=>`<i class="${S.co[r]>=i?'on':''}"></i>`).join('')}</span></td></tr>`).join('')}</table></div>`).join('')+
+  '<p class="hint">Kein Finish mit 3 Darts: 159, 162, 163, 165, 166, 168, 169</p><button class="big" style="margin-top:14px;color:var(--red)" id="coReset">Lernstand zurücksetzen</button>';
+  $('#coReset').onclick=()=>dlg('Lernstand löschen?','<p class="hint">Alle gelernten Zahlen werden zurückgesetzt.</p>','Ja, löschen',()=>{S.co={};save();renderCoTable()})}
 
 /* ---------- Turnier ---------- */
 function openTour(){if(S.tour){show('tour');renderTour()}else{show('tsetup');renderTSetup()}}
